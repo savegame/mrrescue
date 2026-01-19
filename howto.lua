@@ -48,6 +48,15 @@ function howto.keypressed(k, uni)
 	end
 end
 
+function howto.touchpressed(id, x, y, dx, dy, pressure)
+	local tx = x / config.scale
+	if howto.slide < 8 then
+		howto.action("jump")
+	else 
+		howto.action("action")
+	end
+end
+
 function howto.action(k)
 	if k == "right" or k == "down" then
 		howto.slide = cap(howto.slide + 1, 0, 8)

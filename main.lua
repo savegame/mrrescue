@@ -40,6 +40,11 @@ MAPW = 41*16
 MAPH = 16*16
 show_debug = false
 
+TouchButtons = require "buttons"
+local TouchButtonShoot = nil
+TouchJoystick = require "touchjoystick"
+local lastJoyButton = false
+
 local MAX_FRAMETIME = 1/20
 local MIN_FRAMETIME = 1/60
 
@@ -68,6 +73,86 @@ function love.load()
 	setMode()
 
 	splash.enter()
+
+	TouchButtons:setFont(love.graphics.newFont(14 * config.scale))
+	TouchButtons:createButton({
+		x = 0, 
+		y = 0,
+		w = 140,
+		h = 80,
+		label = "ESC",
+		rectangle = true,
+		onPress = function()
+			if state == STATE_SUMMARY or (state == STATE_INGAME and ingame_state ~= INGAME_ACTIVE) then
+				gamestates[state].keypressed("return", nil)
+			else
+				gamestates[state].keypressed("escape", nil)
+			end
+		end
+	})
+
+	local BW = 110
+	local BM = 20
+	TouchButtons:createButton({
+		x = love.graphics.getWidth() - BW*1.3 - BM, 
+		y = love.graphics.getHeight() - BW*3.7 - BM * 2,
+		w = BW,
+		h = BW,
+		label = "A",
+		onPress = function()
+			if state == STATE_INGAME then
+				if ingame_state ~= INGAME_ACTIVE then
+					gamestates[state].keypressed("return", nil)
+				else
+					gamestates[state].keypressed(config.keys.action, nil)
+				end
+			elseif state == STATE_SUMMARY then
+				gamestates[state].keypressed("return", nil)
+			else
+				gamestates[state].keypressed("return", nil)
+			end
+		end
+	})
+
+	TouchButtons:createButton({
+		x = love.graphics.getWidth() - BW*2.4 - BM, 
+		y = love.graphics.getHeight() - BW*1.7 -BM,
+		w = BW,
+		h = BW,
+		label = "S",
+		onPress = function()
+			if state == STATE_INGAME then
+				if ingame_state ~= INGAME_ACTIVE then
+					gamestates[state].keypressed("return", nil)
+				else
+					gamestates[state].keypressed(config.keys.jump, nil)
+				end
+			elseif state == STATE_SUMMARY then
+				gamestates[state].keypressed("return", nil)
+			else
+				gamestates[state].keypressed("return", nil)
+			end
+		end
+	})
+
+	TouchButtonShoot = TouchButtons:createButton({
+		x = love.graphics.getWidth() - BW*1.3 - BM, 
+		y = love.graphics.getHeight() - BW*2.7 -BM,
+		w = BW,
+		h = BW,
+		label = "D",
+		onPress = function()
+			if state == STATE_INGAME then
+				if ingame_state ~= INGAME_ACTIVE then
+					gamestates[state].keypressed("return", nil)
+				else
+					gamestates[state].keypressed(config.keys.shoot, nil)
+				end
+			else
+				gamestates[state].keypressed("return", nil)
+			end
+		end
+	})
 end
 
 function love.update(dt)
@@ -76,6 +161,16 @@ function love.update(dt)
 	end
 	if yacccool > 0 then
 		yacccool = yacccool - dt
+	end
+
+	local joyArrow = TouchJoystick:toButton()
+	if lastJoyButton and lastJoyButton ~= joyArrow then
+		love.keyreleased(lastJoyButton)
+		lastJoyButton = false
+	end
+	if joyArrow and lastJoyButton ~= joyArrow then
+		lastJoyButton = joyArrow
+		love.keypressed(joyArrow)
 	end
 	gamestates[state].update(dt)
 end
@@ -90,6 +185,11 @@ function love.draw()
 	lg.setScissor()
 	if state == STATE_INGAME and map.type == MT_NORMAL then
 		updateLightmap()
+	end
+	
+	TouchButtons:draw()
+	if state == STATE_INGAME then
+		TouchJoystick:draw()
 	end
 end
 
@@ -113,6 +213,38 @@ end
 
 function love.keypressed(k, uni)
 	gamestates[state].keypressed(k, uni)
+end
+
+function love.keyreleased(k, uni)
+	if gamestates[state].keyreleased then
+		gamestates[state].keyreleased(k, uni)
+	end
+end
+
+function love.touchpressed(id, x, y, dx, dy, pressure)
+	if not TouchButtons:touchpressed(id, x, y, pressure) then 
+		if TouchJoystick.id == nil and x < love.graphics.getWidth() * 0.5 then
+			TouchJoystick:startJoystick(id, x, y)
+		elseif gamestates[state].touchpressed then 
+			gamestates[state].touchpressed(id, x, y, dx, dy, pressure)
+		end
+	end
+end
+
+function love.touchmoved(id, x, y, dx, dy, pressure)
+	if TouchJoystick.id == id then
+		TouchJoystick:moveJoystick(id, x, y)
+	elseif not TouchButtons:touchmoved(id, x, y, dx, dy, pressure) and gamestates[state].touchmoved then 
+		gamestates[state].touchmoved(id, x, y, dx, dy, pressure)
+	end
+end
+
+function love.touchreleased(id, x, y, dx, dy, pressure)
+	if not TouchJoystick:stopJoystick(id) then 
+		if not TouchButtons:touchreleased(id, x, y, pressure) and  gamestates[state].touchreleased then 
+			gamestates[state].touchreleased(id, x, y, dx, dy, pressure)
+		end
+	end
 end
 
 function love.textinput(text)
@@ -139,7 +271,9 @@ end
 function updateKeys()
 	-- Check keyboard keys
 	for action, key in pairs(config.keys) do
-		if love.keyboard.isDown(key) then
+		if love.keyboard.isDown(key) or TouchJoystick:toButton() == key then
+			keystate[action] = true
+		elseif config.keys.shoot == key and TouchButtonShoot.pressed then
 			keystate[action] = true
 		else
 			keystate[action] = false
@@ -204,50 +338,52 @@ function updateKeys()
 	end
 end
 
-function love.run()
-    math.randomseed(os.time())
-    math.random() math.random()
+if love.system.getOS() ~= "AuroraOS" then
+	function love.run()
+		math.randomseed(os.time())
+		math.random() math.random()
 
-    if love.load then love.load(arg) end
-    local dt = 0
-	local acc = 0
+		if love.load then love.load(arg) end
+		local dt = 0
+		local acc = 0
 
-    -- Main loop time.
-    while true do
-		local frame_start = love.timer.getTime()
-        -- Process events.
-        if love.event then
-            love.event.pump()
-            for e,a,b,c,d in love.event.poll() do
-                if e == "quit" then
-                    if not love.quit or not love.quit() then
-                        if love.audio then
-                            love.audio.stop()
-                        end
-                        return
-                    end
-                end
-                love.handlers[e](a,b,c,d)
-            end
-        end
+		-- Main loop time.
+		while true do
+			local frame_start = love.timer.getTime()
+			-- Process events.
+			if love.event then
+				love.event.pump()
+				for e,a,b,c,d in love.event.poll() do
+					if e == "quit" then
+						if not love.quit or not love.quit() then
+							if love.audio then
+								love.audio.stop()
+							end
+							return
+						end
+					end
+					love.handlers[e](a,b,c,d)
+				end
+			end
 
-		love.timer.step()
-		dt = love.timer.getDelta()
-		dt = math.min(dt, MAX_FRAMETIME)
-		acc = acc + dt
+			love.timer.step()
+			dt = love.timer.getDelta()
+			dt = math.min(dt, MAX_FRAMETIME)
+			acc = acc + dt
 
-		while acc >= MIN_FRAMETIME do
-			love.update(MIN_FRAMETIME)
-			acc = acc - MIN_FRAMETIME
+			while acc >= MIN_FRAMETIME do
+				love.update(MIN_FRAMETIME)
+				acc = acc - MIN_FRAMETIME
+			end
+
+			-- Update screen
+			love.graphics.clear()
+			love.draw()
+
+			love.graphics.present()
+			love.timer.sleep(0.001)
 		end
-
-		-- Update screen
-		love.graphics.clear()
-		love.draw()
-
-		love.graphics.present()
-		love.timer.sleep(0.001)
-    end
+	end
 end
 
 function love.quit()

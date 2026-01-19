@@ -503,6 +503,15 @@ function ingame.keypressed(k,uni)
 	end
 end
 
+function ingame.touchpressed(id, x, y, dx, dy, pressure)
+end
+
+function ingame.touchmoved(id, x, y, dx, dy, pressure)
+end
+
+function ingame.touchreleased(id, x, y, dx, dy, pressure)
+end
+
 function ingame.action(k)
 	if ingame_state == INGAME_ACTIVE then
 		if k == "pause" then

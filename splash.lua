@@ -68,6 +68,11 @@ function splash.keypressed(k,uni)
 	end
 end
 
+function splash.touchpressed(id, x, y, dx, dy, pressure)
+	playSound("blip")
+	mainmenu.enter()
+end
+
 function splash.action(k)
 	playSound("blip")
 	mainmenu.enter()

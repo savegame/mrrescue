@@ -6,6 +6,11 @@ local MENU_STRINGS = {
 
 lg = love.graphics
 
+local tx, ty, tid = 0, 0, nil
+local menu_x, menu_y = 152, 86
+local item_height = 13
+local menu_h = #MENU_STRINGS * item_height
+
 function mainmenu.enter()
 	state = STATE_MAINMENU
 	selection = 1
@@ -23,9 +28,9 @@ function mainmenu.draw()
 	lg.setFont(font.bold)
 	for i=1,6 do
 		if i == selection then
-			lg.print(">", 144, 86+i*13)
+			lg.print(">", 144, menu_y+i*item_height)
 		end
-		lg.print(MENU_STRINGS[i], 152, 86+i*13)
+		lg.print(MENU_STRINGS[i], menu_x, menu_y+i*item_height)
 	end
 
 	lg.pop()

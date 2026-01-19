@@ -27,7 +27,7 @@ function summary.draw()
 end
 
 function summary.keypressed(k, uni)
-	if k == " " or k == "return" then
+	if k == " " or k == "return" or k == "space" then
 		highscore_entry.enter()
 	end
 end

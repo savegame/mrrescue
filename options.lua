@@ -2,6 +2,11 @@ options = {}
 
 local lg = love.graphics
 
+local tx, ty, tid = 0, 0, nil
+local menu_x, menu_y = 152, 63
+local item_height = 13
+local menu_h = 8 * item_height
+
 function options.enter()
 	state = STATE_OPTIONS
 	options.selection = 1
